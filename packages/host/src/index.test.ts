@@ -81,14 +81,17 @@ test('atomic replacement failure is logged without rejecting startup or leaving 
   )
 })
 
-test('host declares compatible dependency ranges for home paths and schemastery', () => {
+test('host uses the DSH installation for home paths and atomic writes', () => {
   const manifest = createRequire(import.meta.url)('dsh-whalemaid/package.json') as {
     dependencies: Record<string, string>
+    peerDependencies: Record<string, string>
+    engines: { dsh: string }
   }
-  expect(manifest.dependencies).toMatchObject({
-    '@deepseek-ai/dsh-home-paths': '^0.2.1-rc.2',
-    '@deepseek-ai/schemastery': '^3.18.4',
-  })
+  for (const name of ['@deepseek-ai/dsh-home-paths', '@deepseek-ai/dsh-atomic-write']) {
+    expect(manifest.dependencies[name]).toBeUndefined()
+    expect(manifest.peerDependencies[name]).toBe(manifest.engines.dsh)
+  }
+  expect(manifest.dependencies['@deepseek-ai/schemastery']).toBe('^3.18.4')
 })
 
 test('synchronous initialization error is contained even if logger is unavailable', async () => {

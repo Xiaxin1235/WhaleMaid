@@ -16,6 +16,12 @@ test('staged complete manifest loads the private core and declares both componen
   }).trim()
   const pkg = JSON.parse(readFileSync(join(stage, 'package.json'), 'utf8'))
   assert.equal(pkg.dependencies['@whalemaid/core'], undefined)
+  // The market also checks dependencies that ship with DSH. A pinned helper can
+  // reject the entire bundle on a newer host even when engines.dsh matches.
+  for (const name of ['@deepseek-ai/dsh-home-paths', '@deepseek-ai/dsh-atomic-write']) {
+    assert.equal(pkg.dependencies[name], undefined)
+    assert.equal(pkg.peerDependencies[name], pkg.engines.dsh)
+  }
   assert.equal(
     pkg.dependencies['@takboo/dsh-coopanion'],
     JSON.parse(readFileSync(join(root, 'market/companion.json'), 'utf8')).version,

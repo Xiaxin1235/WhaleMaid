@@ -104,6 +104,11 @@ try {
   const pet = JSON.parse(await readFile(petManifest, 'utf8'))
   assert.equal(maid.version, report.version)
   assert.equal(pet.version, report.companion.version)
+  for (const name of ['@deepseek-ai/dsh-home-paths', '@deepseek-ai/dsh-atomic-write']) {
+    assert.equal(maid.peerDependencies[name], maid.engines.dsh)
+    for (const base of [profile, join(profile, 'node_modules/dsh-whalemaid')])
+      assert.ok(!existsSync(join(base, 'node_modules', name)), name + ' must come from DSH')
+  }
   // An old profile link must never run when the complete bundle starts.
   const oldPet = join(root, 'old-pet')
   const scope = join(profile, 'node_modules/@takboo')
