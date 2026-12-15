@@ -1,5 +1,20 @@
 import type { Context } from '@deepseek-ai/cordis'
+import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { SessionEvent, SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
+
+/** DSH 0.3 keeps live lookups but no longer exposes the registry's roots(). */
+export function isLiveRootAgent(ctx: Context, agent: Agent): boolean {
+  const agents = ctx.get('agents') as
+    (Pick<Context['agents'], 'get'> & { roots?(): readonly Agent[] }) | undefined
+  const { id, header } = agent.session
+  return (
+    agents?.get(id) === agent &&
+    (agents.roots === undefined || agents.roots().includes(agent)) &&
+    header.origin !== 'subagent' &&
+    !header.parentSession &&
+    (header.delegationDepth ?? 0) === 0
+  )
+}
 
 interface Inspection {
   readonly meta: SessionHeader

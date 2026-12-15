@@ -1,19 +1,44 @@
 import { createServer } from 'node:http'
 import { Context } from '@deepseek-ai/cordis'
-import { apply as applyConnection } from '@deepseek-ai/dsh-client-connection'
+import * as connection from '@deepseek-ai/dsh-client-connection'
 import { expect, test, vi } from 'vitest'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createPanelRoute } from './index.js'
 import { snapshot } from '../../tests/panel-fixture.js'
 
-test('real DSH Connection refuses unauthenticated HTTP before dispatch; its signed cookie admits owner', async () => {
-  const ctx = new Context()
-  const routes = new Map<string, (req: IncomingMessage, res: ServerResponse) => Promise<void>>()
+async function startConnection(ctx: Context) {
+  const records = new Map<string, unknown>()
   ctx.provide('credentials', {
-    async modifyRecord(_key: unknown, update: (record: undefined) => Promise<unknown>) {
-      return update(undefined)
+    async modifyRecord(key: string, update: (record: unknown) => Promise<unknown>) {
+      const record = await update(records.get(key))
+      if (record !== undefined) records.set(key, record)
+      return records.get(key)
+    },
+    async readRecord(key: string) {
+      return records.get(key)
     },
   })
+  if (Object.hasOwn(connection, 'ConnectionAuthentication')) {
+    // DSH 0.3 authenticates on the web server before the route receives its peer.
+    const web = '@deepseek-ai/dsh-host-webserver'
+    const token = '@deepseek-ai/dsh-host-authentication-token'
+    const { WebServer } = await import(web)
+    const { apply } = await import(token)
+    await ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 }).await()
+    await connection.apply(ctx)
+    await apply(ctx, { cookieMaxAgeDays: 1 })
+    const base = (ctx.get('webServer') as { getOrigin(): string }).getOrigin()
+    const entries: { url: string }[] = []
+    const webCtx = ctx as Context & {
+      emit(event: 'webserver/entry-url', baseUrl: string, output: { url: string }[]): void
+    }
+    webCtx.emit('webserver/entry-url', base + '/', entries)
+    expect(entries).toHaveLength(1)
+    return { base, login: entries[0]!.url }
+  }
+
+  // Older SDKs sign the index cookie and check the HTTP request inside Connection.
+  const routes = new Map<string, (req: IncomingMessage, res: ServerResponse) => Promise<void>>()
   ctx.provide('webServer', {
     host: '127.0.0.1',
     protocol: 'http:',
@@ -24,13 +49,28 @@ test('real DSH Connection refuses unauthenticated HTTP before dispatch; its sign
       }
     },
   })
+  await connection.apply(ctx)
+  const legacy = ctx.connection as typeof ctx.connection & {
+    authorizeIndex(req: IncomingMessage, res: ServerResponse): boolean
+    authenticatedUrl(url: string): string
+  }
+  const server = createServer((req, res) => {
+    if (req.method === 'GET') legacy.authorizeIndex(req, res)
+    else void routes.get('/api')!(req, res)
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  ctx.effect(() => () => new Promise<void>((resolve) => server.close(() => resolve())))
+  const address = server.address() as { port: number }
+  const base = 'http://127.0.0.1:' + address.port
+  return { base, login: legacy.authenticatedUrl(base + '/') }
+}
+
+test('real DSH Connection refuses unauthenticated HTTP before dispatch; its signed cookie admits owner', async () => {
+  const ctx = new Context()
   const read = vi.fn(() => snapshot),
     write = vi.fn()
-  const server = createServer((req, res) => {
-    void routes.get('/api')!(req, res)
-  })
   try {
-    await applyConnection(ctx)
+    const { base, login } = await startConnection(ctx)
     for (const method of ['status', 'set-paused', 'revoke-scope'] as const) {
       ctx.connection.fetch.register(
         createPanelRoute(
@@ -47,9 +87,6 @@ test('real DSH Connection refuses unauthenticated HTTP before dispatch; its sign
         ),
       )
     }
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    const address = server.address() as { port: number }
-    const base = `http://127.0.0.1:${address.port}`
     const request = (cookie?: string, origin?: string, method = 'status', payload: unknown = {}) =>
       fetch(`${base}/api/whaledot/${method}`, {
         method: 'POST',
@@ -72,22 +109,9 @@ test('real DSH Connection refuses unauthenticated HTTP before dispatch; its sign
     expect((await request(undefined, undefined, 'revoke-scope', { scopeId: 'scope_1' })).status).toBe(401)
     expect(read).not.toHaveBeenCalled()
     expect(write).not.toHaveBeenCalled()
-    let headers: Readonly<Record<string, string>> = {}
-    ctx.connection.authorizeIndex(
-      {
-        method: 'GET',
-        url: ctx.connection.authenticatedUrl(`${base}/`),
-        headers: { host: `127.0.0.1:${address.port}` },
-      },
-      {
-        writeHead(_status, next) {
-          headers = next ?? {}
-          return this
-        },
-        end() {},
-      },
-    )
-    const cookie = headers['set-cookie']?.split(';')[0]
+    const response = await fetch(login, { redirect: 'manual' })
+    expect(response.status).toBe(303)
+    const cookie = response.headers.get('set-cookie')?.split(';')[0]
     expect(cookie).toBeTruthy()
     const accepted = await request(cookie)
     expect(accepted.status).toBe(200)
@@ -109,7 +133,6 @@ test('real DSH Connection refuses unauthenticated HTTP before dispatch; its sign
       result: { ok: true, value: { scopeId: 'scope_1' } },
     })
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()))
     await ctx.fiber.dispose()
   }
 })

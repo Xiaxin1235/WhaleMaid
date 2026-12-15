@@ -268,7 +268,7 @@ async function serviceFixture({ hasRoots = true } = {}) {
   const exec = { agent, callId: 'call-1', signal: new AbortController().signal } as unknown as ToolRunContext
   return { ...f, ctx, store, events, agent, approval, workspace, registry, service, exec, scopeTools }
 }
-test('the rc.2 agent registry admits root sessions and excludes subagents', async () => {
+test('a registry without roots admits live top-level sessions and excludes subagents', async () => {
   const f = await serviceFixture({ hasRoots: false })
   expect(f.service.eligible(f.exec.agent)).toBe(true)
   f.agent.session.header.origin = 'subagent'

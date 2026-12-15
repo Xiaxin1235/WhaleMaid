@@ -35,6 +35,31 @@ async function registry(mode: 'native' | 'ptc') {
   ctx.provide('ptcRuntime', { language: 'typescript', programFormat: 'function-body' } as never)
   const legacy = !('projectToolSchema' in dshTools)
   const tools = Reflect.construct(ToolRuntime, legacy ? [ctx, { mode }] : [ctx]) as ToolRuntime
+  // DSH 0.3 selects a registry per scope. Exercise its real projection and PTC step snapshot.
+  if ('setRoot' in tools) {
+    const pipeline = '@deepseek-ai/dsh-tools/pipeline'
+    const ptc = '@deepseek-ai/dsh-tool-registry-ptc'
+    const { NativeToolRegistry, ToolStep } = await import(pipeline)
+    const { PtcToolRegistry } = await import(ptc)
+    const { projectToolSchema } = dshTools as typeof dshTools & {
+      projectToolSchema(tool: ToolDefinition, detach: boolean): { name: string }
+    }
+    if (!ctx.get('tools')) ctx.provide('tools', tools)
+    const root = mode === 'native' ? new NativeToolRegistry() : new PtcToolRegistry(ctx, { name: 'run_code' })
+    const registry = tools as ToolRuntime & { setRoot(root: unknown): () => void }
+    const dispose = registry.setRoot(root)
+    cleanups.push(dispose)
+    const bindings = (): readonly ToolDefinition[] => (mode === 'native' ? root.getAll() : root.bindings())
+    return {
+      ctx,
+      tools,
+      legacy,
+      schemas: () => bindings().map((tool) => projectToolSchema(tool, true)),
+      nativeSchemas: () => bindings().map((tool) => projectToolSchema(tool, false)),
+      sdk: () => root.renderSdk(ToolStep.capture(tools, { ctx })) as string,
+    }
+  }
+  const schemas = () => (tools as ToolRuntime & { schemas(): unknown }).schemas()
   if (!legacy) {
     // DSH 0.2.2 mounts independent executors. They are only in the newer SDK test install.
     const pkg = '@deepseek-ai/dsh-tool-executor-' + mode
@@ -46,6 +71,7 @@ async function registry(mode: 'native' | 'ptc') {
       ctx,
       tools,
       legacy,
+      schemas,
       nativeSchemas: () => executor.describe(definitions()).schemas as ToolDefinition[],
       sdk: () =>
         executor.sections
@@ -57,6 +83,7 @@ async function registry(mode: 'native' | 'ptc') {
     ctx,
     tools,
     legacy,
+    schemas,
     nativeSchemas: () => wire.mock.calls[0]![0]({}).schemas as ToolDefinition[],
     sdk: () => sections.find((section) => section.name === 'tools:sdk')!.text({}),
   }
@@ -86,7 +113,7 @@ test('lossless schema projection rejects raw Zod metadata before execution', asy
   native.tools.register(definition)
   expect(() => native.nativeSchemas()).not.toThrow()
   expect(() => f.tools.register(definition)).not.toThrow()
-  const project = () => (f.legacy ? f.sdk() : f.tools.schemas())
+  const project = () => (f.legacy ? f.sdk() : f.schemas())
   expect(project).toThrow('tool "codex" parameters must be lossless JSON before schema projection')
   expect(run).not.toHaveBeenCalled()
 })
@@ -95,7 +122,7 @@ test.each(['native', 'ptc'] as const)('%s can assemble the disabled Codex tool',
   const f = await registry(mode)
   const { definition, run } = await codexTool(f.ctx)
   f.tools.register(definition)
-  expect(() => f.tools.schemas()).not.toThrow()
+  expect(() => f.schemas()).not.toThrow()
   expect(definition.parameters).toMatchObject({
     type: 'object',
     properties: {
@@ -119,7 +146,7 @@ test('all companion tools survive lossless projection and real PTC SDK rendering
     },
   })
   for (const definition of companionTools(api)) f.tools.register(definition)
-  expect(() => f.tools.schemas()).not.toThrow()
+  expect(() => f.schemas()).not.toThrow()
   const sdk = f.sdk()
   for (const name of COMPANION_TOOL_NAMES) expect(sdk).toContain(name)
 })

@@ -43,6 +43,7 @@ async function fixture(command = 'pnpm test') {
         cwd: dir,
         origin: undefined as string | undefined,
         parentSession: undefined as string | undefined,
+        delegationDepth: undefined as number | undefined,
         agentPreset: undefined as string | undefined,
       },
       snapshotEvents: () => events as unknown as SessionEvent[],
@@ -59,6 +60,21 @@ async function fixture(command = 'pnpm test') {
   const enable = () => service.settings({ enabled: true, confirm: true })
   return { dir, store, ctx, events, agent, agents, registry, workspace, service, req, next, enable }
 }
+test('DSH 0.3 requires a live top-level session without registry.roots', async () => {
+  const f = await fixture()
+  Reflect.deleteProperty(f.agents, 'roots')
+  f.enable()
+  expect(await f.service.answer(f.req, f.next)).toBe('allowed-once')
+  f.agent.session.header.delegationDepth = 1
+  expect(await f.service.answer(f.req, f.next)).toBe('unavailable')
+  f.agent.session.header.delegationDepth = 0
+  // A replacement with the same session ID during path resolution is not the original agent.
+  f.agents.get.mockReturnValueOnce(f.agent).mockReturnValueOnce({ ...f.agent })
+  expect(await f.service.answer(f.req, f.next)).toBe('unavailable')
+  expect(f.next).toHaveBeenCalledTimes(2)
+  expect(f.service.panel().records).toHaveLength(1)
+})
+
 test('off by default; enabling requires explicit confirmation, persists, and disabling preserves history', async () => {
   const f = await fixture()
   expect(f.service.panel()).toEqual({ enabled: false, records: [] })

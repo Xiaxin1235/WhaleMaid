@@ -5,6 +5,7 @@
 - Support DSH 0.3.x starting with 0.3.0-rc.1 and retain the existing 0.2.x range. No compatibility exemption is needed.
 - Fix HTTP 400 errors in the panel, welcome dialog and notification requests by declaring the host authentication service on DSH 0.3. Owner and origin checks still apply.
 - Use the host's file and path helpers so the marketplace no longer rejects DSH 0.3 due to a 0.2 dependency.
+- Check live sessions with the DSH 0.3 agent registry. Delegated sessions remain excluded from Codex and everyday approvals.
 - Bundle Coopanion 0.6.7 to restore the desktop pet, chat with existing sessions and the mansion stage. Add both 0.3.0 RCs to the complete installation tests.
 
 ### 中文
@@ -12,6 +13,7 @@
 - 支持 DSH 0.3.0-rc.1 起的 0.3.x，保留原有 0.2.x 兼容范围，无需添加兼容性豁免。
 - 适配新版宿主的独立认证服务，修复面板、欢迎页和通知请求返回 HTTP 400 的问题，保留身份与来源校验。
 - 使用宿主自带的路径和文件写入模块，修复市场因旧版依赖把 DSH 0.3 判为不兼容的问题。
+- 适配 DSH 0.3 的会话注册接口，继续阻止子会话使用 Codex 和日常审批。
 - 内置 Coopanion 0.6.7，恢复桌宠、旧会话续聊与宅邸舞台。完整安装测试加入 DSH 0.3.0-rc.1 和 rc.2。
 
 ## 1.6.8

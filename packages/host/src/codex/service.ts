@@ -3,6 +3,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import type { ToolDefinition, ToolRunContext } from '@deepseek-ai/dsh-tools'
 import { z } from 'zod'
+import { isLiveRootAgent } from '../dsh-session-inspection.js'
 import type { WhaleStore } from '../store/index.js'
 import type { RunRegistry } from '../execution/registry.js'
 import { CodexArgumentsSchema, CodexSettingsSchema } from './contract.js'
@@ -27,20 +28,15 @@ export class ConversationCodex {
   }
   eligible(agent: Agent | undefined): boolean {
     if (!agent || this.lifetime.signal.aborted) return false
-    const agents = this.ctx.get('agents') as Context['agents'] | undefined
     const session = agent.session,
       header = session.header
     const workspace = this.ctx.get('workspaceRegistry') as
       { readonly archivedSessionIds: readonly string[] } | undefined
     if (
-      !agents ||
-      agents.get(session.id) !== agent ||
-      (typeof agents.roots === 'function' && !agents.roots().includes(agent)) ||
+      !isLiveRootAgent(this.ctx, agent) ||
       !workspace ||
       workspace.archivedSessionIds.includes(session.id) ||
       header.agentPreset === 'whaledot-companion' ||
-      header.origin === 'subagent' ||
-      header.parentSession ||
       this.registry.has(session.id)
     )
       return false

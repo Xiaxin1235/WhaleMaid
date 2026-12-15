@@ -11,6 +11,7 @@ import {
   redactSecrets,
 } from '@whalemaid/core'
 import { z } from 'zod'
+import { isLiveRootAgent } from '../dsh-session-inspection.js'
 import type { WhaleStore } from '../store/index.js'
 import type { RunRegistry } from '../execution/registry.js'
 import { EverydayApprovalSettingsSchema } from './contract.js'
@@ -67,13 +68,8 @@ export class EverydayApprovals {
       const agent = req.agent,
         session = agent.session,
         header = session.header
-      const agents = this.ctx.get('agents') as Context['agents'] | undefined
       if (
-        !agents ||
-        agents.get(session.id) !== agent ||
-        (typeof agents.roots === 'function' && !agents.roots().includes(agent)) ||
-        header.origin === 'subagent' ||
-        header.parentSession ||
+        !isLiveRootAgent(this.ctx, agent) ||
         header.agentPreset === 'whaledot-companion' ||
         this.registry.has(session.id)
       )
@@ -153,15 +149,12 @@ export class EverydayApprovals {
       )
         return next()
       // Recheck after filesystem I/O. A stopped turn, new ownership or disabled switch wins.
-      const currentAgents = this.ctx.get('agents') as Context['agents'] | undefined
       if (
         this.stopped ||
         req.signal?.aborted ||
         !this.panel().enabled ||
         this.registry.has(session.id) ||
-        !currentAgents ||
-        currentAgents.get(session.id) !== agent ||
-        (typeof currentAgents.roots === 'function' && !currentAgents.roots().includes(agent)) ||
+        !isLiveRootAgent(this.ctx, agent) ||
         workspace.archivedSessionIds.includes(session.id)
       )
         return next()
