@@ -52,7 +52,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        dsh: ['0.2.1-rc.2', '0.2.1-rc.3', '0.2.2-rc.1', '0.2.2-rc.2']
+        dsh: ['0.2.1-rc.2', '0.2.1-rc.3', '0.2.2-rc.1', '0.2.2-rc.2', '0.3.0-rc.1', '0.3.0-rc.2']
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -83,7 +83,7 @@ jobs:
     # Use one GPU-capable ARM runner. Each installation consumes the canonical archive.
     needs: package
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -138,6 +138,26 @@ jobs:
         if: always() && (steps.rc2-022.outcome == 'success' || steps.rc2-022.outcome == 'failure')
         with:
           name: complete-install-macos-15-0.2.2-rc.2
+          path: artifacts/
+      - run: npm install --prefix .dsh-dev/complete-runtime --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.1
+      - id: rc1-030
+        run: node scripts/test-complete-install.mjs
+        env:
+          DSH_TEST_VERSION: '0.3.0-rc.1'
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.rc1-030.outcome == 'success' || steps.rc1-030.outcome == 'failure')
+        with:
+          name: complete-install-macos-15-0.3.0-rc.1
+          path: artifacts/
+      - run: npm install --prefix .dsh-dev/complete-runtime --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.2
+      - id: rc2-030
+        run: node scripts/test-complete-install.mjs
+        env:
+          DSH_TEST_VERSION: '0.3.0-rc.2'
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.rc2-030.outcome == 'success' || steps.rc2-030.outcome == 'failure')
+        with:
+          name: complete-install-macos-15-0.3.0-rc.2
           path: artifacts/
   publish:
     needs: [install, install_macos]

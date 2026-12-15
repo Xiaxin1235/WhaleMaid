@@ -133,7 +133,22 @@ try {
   )
   await writeFile(
     join(observer, 'index.mjs'),
-    `export const inject=['appReady','appExit','webServer','connection'];export function apply(ctx){ctx.effect(()=>ctx.appReady.onReady(()=>process.send?.({type:'ready',url:ctx.connection.authenticatedUrl('http://127.0.0.1:'+ctx.webServer.port+'/')})));ctx.effect(()=>{const handler=m=>{if(m?.type==='shutdown')ctx.appExit(0)};process.on('message',handler);return()=>process.off('message',handler)});}`,
+    `export const inject = ['appReady', 'appExit', 'webServer', 'connection']
+    export function apply(ctx) {
+      ctx.effect(() => ctx.appReady.onReady(() => {
+        const base = 'http://127.0.0.1:' + ctx.webServer.port + '/'
+        const entries = []
+        if (!ctx.connection.authenticatedUrl) ctx.emit(ctx.webServer, 'webserver/entry-url', base, entries)
+        const url = ctx.connection.authenticatedUrl?.(base) ?? entries.find(entry => entry.open)?.url
+        if (!url) throw new Error('No authenticated DSH web entry')
+        process.send?.({ type: 'ready', url })
+      }))
+      ctx.effect(() => {
+        const handler = message => { if (message?.type === 'shutdown') ctx.appExit(0) }
+        process.on('message', handler)
+        return () => process.off('message', handler)
+      })
+    }`,
   )
   await writeFile(
     join(profile, 'cordis.patch.yml'),
@@ -165,7 +180,36 @@ try {
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } })
   const errors = []
   page.on('pageerror', (error) => errors.push(error.message))
+  // Verify that the panel and stage use DSH's owner admission on both sides of the 0.3 split.
+  const origin = new URL(url).origin
+  const statusUrl = origin + '/api/whaledot/status'
+  const request = {
+    type: 'client-request',
+    rpcId: 'complete-install-status',
+    method: 'whaledot/status',
+    payload: {},
+  }
+  const anonymous = await globalThis.fetch(statusUrl, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', Origin: origin },
+    body: JSON.stringify(request),
+  })
+  assert.equal(anonymous.status, 401, 'the panel refuses anonymous requests')
   await page.goto(url)
+  const untrusted = await page.request.post(statusUrl, {
+    headers: { Origin: 'https://untrusted.invalid' },
+    data: request,
+  })
+  assert.equal(untrusted.status(), 403, 'the panel refuses a different origin')
+  const status = await page.request.post(statusUrl, { headers: { Origin: origin }, data: request })
+  assert.equal(status.status(), 200, 'authenticated panel route must reach the host')
+  const result = (await status.json()).result
+  assert.ok(result.ok, JSON.stringify(result.error))
+  assert.equal(result.value.version, report.version)
+  assert.equal(result.value.coopanion, true, 'bundled pet service is available')
+  const stage = await page.request.get(origin + '/api/coopanion/stage/1', { headers: { Origin: origin } })
+  assert.equal(stage.status(), 200, 'authenticated pet stage must load')
+  assert.match(stage.headers()['content-security-policy'], /sandbox allow-scripts/)
   // A fresh install shows the modal welcome once; it must load its artwork on demand and close cleanly.
   const welcome = page.locator('dialog.whalemaid-welcome[open]')
   await welcome.waitFor({ timeout: 60000 })
@@ -193,6 +237,10 @@ try {
   await page.getByRole('heading', { name: 'WhaleMaid', exact: true }).waitFor()
   await page.getByText(report.version, { exact: true }).waitFor()
   assert.equal(await page.getByRole('alert').count(), 0, 'WhaleMaid status API is healthy')
+  const current = await page.request.post(statusUrl, { headers: { Origin: origin }, data: request })
+  const companion = (await current.json()).result.value.companion
+  assert.equal(companion?.state, 'ready', companion?.message)
+  assert.ok(companion.sessionId, 'the companion has its own session')
   await mkdir('artifacts', { recursive: true })
   await page.screenshot({ path: 'artifacts/complete-host.png' })
   // Since Coopanion 0.5.9 the pet prepares its Electron runtime in the background (a first
@@ -244,6 +292,9 @@ try {
         companion: pet.version,
         singleBundle: true,
         hostUi: true,
+        ownerAdmission: true,
+        stage: true,
+        companionSession: true,
         sessionCreated: true,
         nativePet: true,
         uninstalled: true,

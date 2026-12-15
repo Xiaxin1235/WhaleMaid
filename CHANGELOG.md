@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.7.0
+
+- Support DSH 0.3.x starting with 0.3.0-rc.1 and retain the existing 0.2.x range. No compatibility exemption is needed.
+- Fix HTTP 400 errors in the panel, welcome dialog and notification requests by declaring the host authentication service on DSH 0.3. Owner and origin checks still apply.
+- Bundle Coopanion 0.6.7 to restore the desktop pet, chat with existing sessions and the mansion stage. Add both 0.3.0 RCs to the complete installation tests.
+
+### 中文
+
+- 支持 DSH 0.3.0-rc.1 起的 0.3.x，保留原有 0.2.x 兼容范围，无需添加兼容性豁免。
+- 适配新版宿主的独立认证服务，修复面板、欢迎页和通知请求返回 HTTP 400 的问题，保留身份与来源校验。
+- 内置 Coopanion 0.6.7，恢复桌宠、旧会话续聊与宅邸舞台。完整安装测试加入 DSH 0.3.0-rc.1 和 rc.2。
+
 ## 1.6.8
 
 - Bundle Coopanion 0.6.6 to fix desktop pet preferences failing to save when the configured plugin ID differs from the default. Both the pet menu and Harness settings use the active configuration entry.

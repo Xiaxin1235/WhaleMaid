@@ -2,7 +2,7 @@
 
 [中文](usage.md) | English
 
-For WhaleMaid 1.5.0 and DSH Desktop 0.2.x from 0.2.1-rc.2. See [installation](install.en.md) for setup, fixed-copy updates and removal, and the [documentation index, in Chinese](README.md) for implementation evidence. This guide distinguishes WhaleMaid features from those of the independent whale desktop pet.
+For WhaleMaid 1.7.0 and DSH Desktop 0.2.x from 0.2.1-rc.2 or 0.3.x from 0.3.0-rc.1. See [installation](install.en.md) for setup, fixed-copy updates and removal, and the [documentation index, in Chinese](README.md) for implementation evidence. This guide distinguishes WhaleMaid features from those of the independent whale desktop pet.
 
 ## First launch
 

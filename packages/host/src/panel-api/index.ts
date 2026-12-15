@@ -661,13 +661,20 @@ export function installPanelApi(
         await settings.update(form.ns, patch, form.revision)
       },
     }
-    for (const method of PANEL_METHODS) {
-      child.effect(() =>
-        child.connection.fetch.register(
-          createPanelRoute(method, runtime, (request) => child.connection.admit(request)),
-        ),
-      )
+    const mount = (owner: Context) => {
+      for (const method of PANEL_METHODS) {
+        owner.effect(() =>
+          owner.connection.fetch.register(
+            createPanelRoute(method, runtime, (request) => owner.connection.admit(request)),
+          ),
+        )
+      }
     }
+    // DSH 0.3 splits authentication out of Connection. Cordis checks the caller's
+    // injections inside admit(). Probe after Connection is ready to cover late startup.
+    if (child.get('connection.authentication'))
+      child.inject(['connection', 'connection.authentication'], mount)
+    else mount(child)
   })
 }
 
