@@ -15,6 +15,16 @@
       "metadata": { "keywords": ["whalemaid", "companion", "memory", "autopilot", "桌宠", "大肥鱼"] },
       "versions": [
         {
+          "version": "1.7.0",
+          "publishTimestamp": 1797333760,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Xiaxin1235/WhaleMaid.git",
+            "commit": "1fa5380776b4c25d0976e62e5beac8ca29f9f23c"
+          },
+          "engines": { "dsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0" }
+        },
+        {
           "version": "1.6.8",
           "publishTimestamp": 1795085630,
           "source": {
