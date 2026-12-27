@@ -272,6 +272,14 @@ try {
   await page.getByRole('heading', { name: 'WhaleMaid', exact: true }).waitFor()
   await page.getByText(report.version, { exact: true }).waitFor()
   assert.equal(await page.getByRole('alert').count(), 0, 'WhaleMaid status API is healthy')
+  const outline = await page
+    .locator('main.whaledot-panel > section')
+    .first()
+    .evaluate((element) => {
+      const style = globalThis.getComputedStyle(element)
+      return { style: style.borderTopStyle, width: style.borderTopWidth }
+    })
+  assert.deepEqual(outline, { style: 'solid', width: '1px' }, 'panel border must resolve in the host theme')
   const current = await page.request.post(statusUrl, { headers: { Origin: origin }, data: request })
   const companion = (await current.json()).result.value.companion
   assert.equal(companion?.state, 'ready', companion?.message)

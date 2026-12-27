@@ -1,3 +1,9 @@
+.whaledot-panel,
+.whaledot-settings,
+.whalemaid-about,
+.whalemaid-welcome {
+  --whalemaid-border: var(--dsw-alias-separator-primary, var(--dsw-alias-border-l2, GrayText));
+}
 .whaledot-panel {
   height: 100%;
   overflow: auto;
@@ -32,7 +38,7 @@
   color: var(--dsw-alias-label-secondary);
 }
 .whaledot-panel > section {
-  border: 1px solid var(--dsw-alias-separator-primary);
+  border: 1px solid var(--whalemaid-border);
   border-radius: 14px;
   padding: 24px;
   margin-top: 20px;
@@ -76,7 +82,7 @@
   font: inherit;
   color: inherit;
   background: var(--dsw-alias-bg-base);
-  border: 1px solid var(--dsw-alias-separator-primary);
+  border: 1px solid var(--whalemaid-border);
   padding: 7px 12px;
   border-radius: 8px;
 }
@@ -96,7 +102,7 @@
 .whaledot-language {
   margin-top: 20px;
   padding-top: 16px;
-  border-top: 1px solid var(--dsw-alias-separator-primary);
+  border-top: 1px solid var(--whalemaid-border);
 }
 .whaledot-panel small {
   color: var(--dsw-alias-label-secondary);
@@ -118,7 +124,7 @@
   font: inherit;
   color: inherit;
   background: var(--dsw-alias-bg-base);
-  border: 1px solid var(--dsw-alias-separator-primary);
+  border: 1px solid var(--whalemaid-border);
   padding: 7px 12px;
   border-radius: 8px;
   margin-inline-start: 20px;
@@ -249,7 +255,7 @@
   overflow: auto;
   color: var(--dsw-alias-label-primary, CanvasText);
   background: var(--dsw-alias-bg-base, Canvas);
-  border: 1px solid var(--dsw-alias-separator-primary, GrayText);
+  border: 1px solid var(--whalemaid-border);
   border-radius: 18px;
   font: inherit;
   line-height: 1.5;
@@ -338,7 +344,7 @@
 .whalemaid-welcome button {
   color: inherit;
   background: transparent;
-  border: 1px solid var(--dsw-alias-separator-primary, GrayText);
+  border: 1px solid var(--whalemaid-border);
   border-radius: 8px;
   padding: 4px 10px;
   font: inherit;
@@ -409,7 +415,7 @@
 .whalemaid-about {
   margin-top: 24px;
   padding-top: 16px;
-  border-top: 1px solid var(--dsw-alias-separator-primary);
+  border-top: 1px solid var(--whalemaid-border);
 }
 .whalemaid-about h3 {
   margin: 0 0 12px;
@@ -426,7 +432,7 @@
   font: inherit;
   color: inherit;
   background: var(--dsw-alias-bg-base);
-  border: 1px solid var(--dsw-alias-separator-primary);
+  border: 1px solid var(--whalemaid-border);
   padding: 6px 12px;
   border-radius: 8px;
   cursor: pointer;

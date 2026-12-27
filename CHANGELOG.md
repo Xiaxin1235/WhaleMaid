@@ -4,6 +4,7 @@
 
 - Support DSH 0.4.x from 0.4.0-rc.1 while keeping the existing 0.2.x and 0.3.x ranges.
 - Use the new Cordis authentication service name on 0.4 and retain the earlier owner and origin checks.
+- Use the host theme's border color when its separator token is absent, so panel sections and controls stay visible.
 - Keep the current blank companion session on its dedicated preset when DSH reconnects it under the host default. Restore DSH's native file, search and shell tools in this preset under the existing DSH permissions. Check tool visibility separately in the companion and an ordinary chat.
 - Fix the desktop pet being disabled independently by DSH. The complete bundle aligns the DSH requirements of the verified Coopanion 0.6.7 copy and its shrinkwrap. Its implementation, sources and licenses are unchanged. No compatibility exemption or separate pet installation is required.
 - Exercise the 0.4 SDK and add 0.3.0-rc.5 and 0.4.0-rc.1 to Windows, Linux and macOS installation tests.
