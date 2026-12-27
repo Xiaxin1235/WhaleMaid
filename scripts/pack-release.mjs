@@ -1,11 +1,21 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  writeFileSync,
+} from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { setBundledHostRange } from './bundled-companion.mjs'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim()
@@ -29,6 +39,8 @@ assert.equal(host.version, core.version)
 assert.equal(host.license, 'MIT')
 assert.equal(core.license, 'MIT')
 assert.match(companion.sourceCommit, /^[a-f0-9]{40}$/)
+assert.match(companion.inputSha256, /^[a-f0-9]{64}$/)
+assert.equal(companion.bundleDsh, host.engines.dsh, 'Review the bundled pet before changing the host range')
 assert.equal(
   companion.tarball,
   `https://github.com/Xiaxin1235/dsh-coopanion/releases/download/v${companion.version}/dsh-coopanion-${companion.version}.tgz`,
@@ -97,7 +109,7 @@ writeFileSync(
 )
 writeFileSync(
   join(stage, 'DISTRIBUTION.md'),
-  `# WhaleMaid complete installation\n\nThis is a multi-license distribution. WhaleMaid and its private core are MIT licensed. Source: https://github.com/Xiaxin1235/WhaleMaid\n\nThe separate AGPL-3.0-or-later companion fork ${companion.version} is included as an npm bundled dependency, with its corresponding source, LICENSE, THIRD_PARTY_NOTICES.md and artwork notices under node_modules/@takboo/dsh-coopanion. It retains its own package identity and license; its implementation is not copied into WhaleMaid's MIT source. The two plugins still communicate through public DSH services. Fork source: https://github.com/Xiaxin1235/dsh-coopanion/tree/${companion.sourceCommit}\nUpstream and attribution: https://github.com/takboo/dsh-coopanion\nOther bundled runtime dependencies retain their own licenses. No package is published to the upstream npm account.\n`,
+  `# WhaleMaid complete installation\n\nThis is a multi-license distribution. WhaleMaid and its private core are MIT licensed. Source: https://github.com/Xiaxin1235/WhaleMaid\n\nThe separate AGPL-3.0-or-later companion fork ${companion.version} is included as an npm bundled dependency, with its corresponding source, LICENSE, THIRD_PARTY_NOTICES.md and artwork notices under node_modules/@takboo/dsh-coopanion. It retains its own package identity and license; its implementation is not copied into WhaleMaid's MIT source. The two plugins still communicate through public DSH services. Fork source: https://github.com/Xiaxin1235/dsh-coopanion/tree/${companion.sourceCommit}\nUpstream and attribution: https://github.com/takboo/dsh-coopanion\nWhaleMaid adapts the bundled copy's DSH engine and DSH peer ranges in package.json and the root of npm-shrinkwrap.json. Its code, artwork, sources and notices are unchanged. See release-source.json for the original archive SHA-256 and the supported range of this distribution, and scripts/bundled-companion.mjs in the WhaleMaid source for the packaging step. Other bundled runtime dependencies retain their own licenses. No package is published to the upstream npm account.\n`,
 )
 const source = {
   sourceCommit: git('rev-parse', 'HEAD'),
@@ -124,6 +136,7 @@ if (stageOnly) {
   assert.equal(verified.name, companion.name)
   assert.equal(verified.version, companion.version)
   assert.equal(verified.sourceCommit, companion.sourceCommit)
+  assert.equal(verified.sha256, companion.inputSha256)
   assert.equal(createHash('sha256').update(bytes).digest('hex'), verified.sha256)
   const dependency = join(out, `companion-${companion.version}.tgz`)
   writeFileSync(dependency, bytes)
@@ -142,10 +155,19 @@ if (stageOnly) {
     [process.env.npm_execpath, '--dir', stage, 'install', '--ignore-scripts', '--lockfile=false'],
     { stdio: 'inherit' },
   )
-  assert.equal(
-    readJson(join(stage, 'node_modules/@takboo/dsh-coopanion/package.json')).version,
-    companion.version,
-  )
+  const pet = join(stage, 'node_modules/@takboo/dsh-coopanion')
+  const manifest = readJson(join(pet, 'package.json'))
+  const lock = readJson(join(pet, 'npm-shrinkwrap.json'))
+  setBundledHostRange(manifest, lock, companion)
+  // Replace files instead of overwriting a possible hard link into the pnpm store.
+  for (const [filename, data] of [
+    ['package.json', manifest],
+    ['npm-shrinkwrap.json', lock],
+  ]) {
+    const path = join(pet, filename)
+    saveJson(path + '.whalemaid', data)
+    renameSync(path + '.whalemaid', path)
+  }
   saveJson(join(stage, 'package.json'), pkg)
   execFileSync(
     process.execPath,

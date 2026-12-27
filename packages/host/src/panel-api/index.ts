@@ -670,10 +670,13 @@ export function installPanelApi(
         )
       }
     }
-    // DSH 0.3 splits authentication out of Connection. Cordis checks the caller's
-    // injections inside admit(). Probe after Connection is ready to cover late startup.
-    if (child.get('connection.authentication'))
-      child.inject(['connection', 'connection.authentication'], mount)
+    // Connection.admit checks the caller's injections. Resolve the associated service
+    // only after Connection starts. DSH 0.4 uses a colon, 0.3 a dot, and 0.2 has
+    // authentication built into Connection itself.
+    const authentication = ['connection:authentication', 'connection.authentication'].find((key) =>
+      child.get(key),
+    )
+    if (authentication) child.inject(['connection', authentication], mount)
     else mount(child)
   })
 }

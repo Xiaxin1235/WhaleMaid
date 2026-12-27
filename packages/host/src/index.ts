@@ -41,6 +41,7 @@ import { EverydayApprovals, installEverydayApprovals } from './everyday-approval
 import { ConversationCodex, installConversationCodex } from './codex/service.js'
 import { CodexRunner } from './codex/runner.js'
 import { installCompanionPermission } from './companion/permission.js'
+import { installCompanionPreset } from './companion/preset.js'
 import { startWork } from './companion/work.js'
 import {
   InitiativeConfigSchema,
@@ -541,6 +542,11 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
     // Session creation needs the controller and the agent registry; wait for both without blocking load.
     const companionReady = ctx.inject(['sessionController', 'agents'], (child) => {
       if (store.status().state === 'ok') {
+        installCompanionPreset(
+          child,
+          () => ((config.companion?.enabled ?? true) ? companionSessions.sessionId() : undefined),
+          (message, error) => debug.host(message, error),
+        )
         recall.start()
         void companionSessions.ensure()
         // Archiving her current session in Harness would leave the pet with a locked chat.

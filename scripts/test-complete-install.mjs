@@ -104,6 +104,14 @@ try {
   const pet = JSON.parse(await readFile(petManifest, 'utf8'))
   assert.equal(maid.version, report.version)
   assert.equal(pet.version, report.companion.version)
+  const lock = JSON.parse(await readFile(join(petDirectory, 'npm-shrinkwrap.json'), 'utf8'))
+  assert.equal(pet.engines.dsh, maid.engines.dsh, 'DSH independently checks the nested pet row')
+  assert.equal(pet.engines.dsh, report.companion.bundleDsh)
+  assert.deepEqual(lock.packages[''].engines, pet.engines)
+  assert.deepEqual(lock.packages[''].peerDependencies, pet.peerDependencies)
+  for (const [name, range] of Object.entries(pet.peerDependencies)) {
+    if (name.startsWith('@deepseek-ai/dsh-')) assert.equal(range, maid.engines.dsh, name)
+  }
   for (const name of ['@deepseek-ai/dsh-home-paths', '@deepseek-ai/dsh-atomic-write']) {
     assert.equal(maid.peerDependencies[name], maid.engines.dsh)
     for (const base of [profile, join(profile, 'node_modules/dsh-whalemaid')])
@@ -130,6 +138,7 @@ try {
     await readFile(join(profile, 'node_modules/dsh-whalemaid/release-source.json'), 'utf8'),
   )
   if (report.sourceCommit) assert.equal(source.sourceCommit, report.sourceCommit)
+  assert.deepEqual(source.companion, report.companion)
   const observer = join(root, 'observer')
   await mkdir(observer)
   await writeFile(
@@ -149,7 +158,28 @@ try {
         process.send?.({ type: 'ready', url })
       }))
       ctx.effect(() => {
-        const handler = message => { if (message?.type === 'shutdown') ctx.appExit(0) }
+        const view = id => {
+          const agent = ctx.get('agents').get(id)
+          if (!agent) return {}
+          const tools = agent.ctx.get('tools')
+          const has = name => Boolean(tools.get(name, agent))
+          return {
+            preset: ctx.get('agentPresets').composedPreset(agent.ctx),
+            goals: has('whaledot_goals_overview'), memory: has('whaledot_memory_list'),
+            codex: has('codex'), files: ['read', 'write', 'edit', 'glob', 'grep'].every(has),
+            shell: has(process.platform === 'win32' ? 'pwsh' : 'bash'),
+          }
+        }
+        const handler = message => {
+          if (message?.type === 'shutdown') ctx.appExit(0)
+          if (message?.type === 'scopes') {
+            try {
+              process.send?.({type: 'scopes', companion: view(message.companion), ordinary: view(message.ordinary)})
+            } catch (error) {
+              process.send?.({type: 'scopes', error: String(error)})
+            }
+          }
+        }
         process.on('message', handler)
         return () => process.off('message', handler)
       })
@@ -248,6 +278,60 @@ try {
   assert.ok(companion.sessionId, 'the companion has its own session')
   await mkdir('artifacts', { recursive: true })
   await page.screenshot({ path: 'artifacts/complete-host.png' })
+  // Simulate the workspace UI reconnecting its blank without naming a preset.
+  // Checking the session header would miss a switch to the host default.
+  const reconnect = await page.request.post(new URL('/api/session/create', page.url()).href, {
+    headers: { Origin: origin },
+    data: {
+      type: 'client-request',
+      rpcId: 'complete-install-reconnect',
+      method: 'session/create',
+      payload: {
+        args: { request: { sessionId: companion.sessionId, cwd: join(home, 'whaledot', 'companion') } },
+      },
+    },
+  })
+  const reused = (await reconnect.json()).result
+  assert.equal(reused?.value?.sessionId, companion.sessionId, JSON.stringify(reused))
+  const readScopes = () =>
+    new Promise((done, reject) => {
+      const listener = (message) => {
+        if (message?.type !== 'scopes') return
+        clearTimeout(timer)
+        host.off('message', listener)
+        done(message)
+      }
+      const timer = setTimeout(() => {
+        host.off('message', listener)
+        reject(Error('Agent scope observation timed out'))
+      }, 15000)
+      host.on('message', listener)
+      host.send({ type: 'scopes', companion: companion.sessionId, ordinary: session.value.sessionId })
+    })
+  const scopeDeadline = Date.now() + 15000
+  let scopes = await readScopes()
+  while (!scopes.error && scopes.companion.preset !== 'whaledot-companion' && Date.now() < scopeDeadline) {
+    await new Promise((done) => setTimeout(done, 100))
+    scopes = await readScopes()
+  }
+  await writeFile('artifacts/agent-scopes.json', JSON.stringify(scopes, null, 2))
+  assert.ifError(scopes.error)
+  assert.deepEqual(scopes.companion, {
+    preset: 'whaledot-companion',
+    goals: true,
+    memory: true,
+    codex: false,
+    files: true,
+    shell: true,
+  })
+  assert.deepEqual(scopes.ordinary, {
+    preset: 'standard',
+    goals: false,
+    memory: false,
+    codex: true,
+    files: true,
+    shell: true,
+  })
   // Since Coopanion 0.5.9 the pet prepares its Electron runtime in the background (a first
   // run may download it, trying the official source and then the mirror for up to 240 s),
   // so its window and debug port appear some time after the host UI.
@@ -300,6 +384,7 @@ try {
         ownerAdmission: true,
         stage: true,
         companionSession: true,
+        agentScopes: true,
         sessionCreated: true,
         nativePet: true,
         uninstalled: true,

@@ -12,8 +12,8 @@ test('welcome announcement matches package version and explains the current upda
     expect(notes.length).toBeGreaterThanOrEqual(3)
     expect(notes.length).toBeLessThanOrEqual(5)
     expect(notes.every((note) => note.trim().length > 20)).toBe(true)
-    expect(notes.join(' ')).toContain('0.3.0-rc.1')
-    expect(notes.join(' ')).toContain('rc.2')
+    expect(notes.join(' ')).toContain('0.4.0-rc.1')
+    expect(notes.join(' ')).toContain('0.3')
     expect(notes.join(' ')).toContain('Coopanion 0.6.7')
   }
   expect(WELCOME_NOTES['zh-CN'].join(' ')).toContain('面板')

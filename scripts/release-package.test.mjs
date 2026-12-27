@@ -1,5 +1,6 @@
 import semver from 'semver'
 import { untestedDshVersions } from './dsh-canary-versions.mjs'
+import { setBundledHostRange } from './bundled-companion.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, readdirSync, symlinkSync } from 'node:fs'
@@ -92,9 +93,33 @@ test('staged complete manifest loads the private core and declares both componen
   )
 })
 
-test('DSH prerelease matching accepts 0.3 RCs and preserves the next minor boundary', () => {
+test('only the bundled pet and its shrinkwrap adopt the reviewed DSH range', () => {
+  const input = JSON.parse(readFileSync(join(root, 'market/companion.json'), 'utf8'))
+  const host = JSON.parse(readFileSync(join(root, 'packages/host/package.json'), 'utf8'))
+  assert.equal(input.bundleDsh, host.engines.dsh)
+  const original = {
+    name: input.name,
+    version: input.version,
+    license: input.license,
+    engines: { node: '>=22.19', dsh: '0.3.0-rc.2' },
+    peerDependencies: { '@deepseek-ai/dsh-agent': '0.3.0-rc.2', '@deepseek-ai/cordis': '^4' },
+  }
+  const manifest = globalThis.structuredClone(original)
+  const lock = { packages: { '': globalThis.structuredClone(original) } }
+  setBundledHostRange(manifest, lock, input)
+  assert.deepEqual(manifest, {
+    ...original,
+    engines: { ...original.engines, dsh: input.bundleDsh },
+    peerDependencies: { ...original.peerDependencies, '@deepseek-ai/dsh-agent': input.bundleDsh },
+  })
+  assert.deepEqual(lock.packages[''], manifest)
+  assert.throws(() => setBundledHostRange(original, lock, input))
+  assert.throws(() => setBundledHostRange(manifest, lock, { ...input, version: '0.0.0' }))
+})
+
+test('DSH prerelease matching accepts 0.4 RCs and preserves the next minor boundary', () => {
   const pkg = JSON.parse(readFileSync(join(root, 'packages/host/package.json'), 'utf8'))
-  assert.equal(pkg.engines.dsh, '>=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0')
+  assert.equal(pkg.engines.dsh, '>=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0')
   for (const version of [
     '0.2.1-rc.2',
     '0.2.1-rc.3',
@@ -102,11 +127,23 @@ test('DSH prerelease matching accepts 0.3 RCs and preserves the next minor bound
     '0.2.2',
     '0.3.0-rc.1',
     '0.3.0-rc.2',
+    '0.3.0-rc.5',
     '0.3.0',
     '0.3.1-rc.1',
+    '0.4.0-rc.1',
+    '0.4.0',
+    '0.4.1-rc.1',
   ])
     assert.ok(semver.satisfies(version, pkg.engines.dsh, { includePrerelease: true }), version)
-  for (const version of ['0.2.1-rc.1', '0.3.0-alpha.1', '0.3.0-rc.0', '0.4.0-alpha.1', '0.4.0'])
+  for (const version of [
+    '0.2.1-rc.1',
+    '0.3.0-alpha.1',
+    '0.3.0-rc.0',
+    '0.4.0-alpha.3',
+    '0.4.0-rc.0',
+    '0.5.0-alpha.1',
+    '0.5.0',
+  ])
     assert.ok(!semver.satisfies(version, pkg.engines.dsh, { includePrerelease: true }), version)
 })
 

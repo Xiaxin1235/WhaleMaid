@@ -3,7 +3,7 @@ import { Context } from '@deepseek-ai/cordis'
 import * as connection from '@deepseek-ai/dsh-client-connection'
 import { expect, test, vi } from 'vitest'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { createPanelRoute } from './index.js'
+import { installPanelApi } from './index.js'
 import { snapshot } from '../../tests/panel-fixture.js'
 
 async function startConnection(ctx: Context) {
@@ -71,22 +71,21 @@ test('real DSH Connection refuses unauthenticated HTTP before dispatch; its sign
     write = vi.fn()
   try {
     const { base, login } = await startConnection(ctx)
-    for (const method of ['status', 'set-paused', 'revoke-scope'] as const) {
-      ctx.connection.fetch.register(
-        createPanelRoute(
-          method,
-          {
-            snapshot: read,
-            setLanguage: write,
+    // Exercise the actual plugin scope. Registering routes on the root context
+    // would hide missing authentication injections in newer Cordis versions.
+    await ctx
+      .plugin({
+        name: 'whalemaid-panel-test',
+        apply(child: Context) {
+          installPanelApi(child, read, {
             goals: () => [],
             setPaused: write,
             revokeScope: write,
             takeoverStore: write,
-          },
-          (request) => ctx.connection.admit(request),
-        ),
-      )
-    }
+          })
+        },
+      })
+      .await()
     const request = (cookie?: string, origin?: string, method = 'status', payload: unknown = {}) =>
       fetch(`${base}/api/whaledot/${method}`, {
         method: 'POST',

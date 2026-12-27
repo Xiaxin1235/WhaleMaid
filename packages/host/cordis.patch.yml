@@ -2,7 +2,7 @@
     - id: whaledot
       name: 'dsh-whalemaid'
     # The companion "大肥鱼": an agent preset whose sessions get a persona and WhaleMaid's companion
-    # tools on top of the profile's global tools. WhaleMaid creates one long-lived session with it; DSH's
+    # tools plus DSH's native file and command tools. WhaleMaid creates one long-lived session with it; DSH's
     # permission preset and approvals govern her file and command work like any ordinary conversation.
     - id: preset-whaledot-companion
       name: '@deepseek-ai/dsh-agent-preset'
@@ -23,6 +23,22 @@
             name: 'dsh-whalemaid/companion'
           - id: time-context
             name: '@deepseek-ai/dsh-time-context'
+          # Web and Desktop put these in the agent preset, outside the global tool layer.
+          # Use the host implementations and keep permission decisions with DSH.
+          - id: tool-bash
+            name: '@deepseek-ai/dsh-tool-bash'
+            disabled: !!js process.platform === 'win32'
+          - id: tool-pwsh
+            name: '@deepseek-ai/dsh-tool-pwsh'
+            disabled: !!js process.platform !== 'win32'
+          - id: tool-fs
+            name: '@deepseek-ai/dsh-tool-fs'
+          - id: tool-fs-search
+            name: '@deepseek-ai/dsh-tool-fs-search'
+            config:
+              sampleOverCapGlobResults: false
+          - id: tool-jobs
+            name: '@deepseek-ai/dsh-tool-jobs'
           - id: tool-ask-user
             name: '@deepseek-ai/dsh-tool-ask-user'
           - id: compaction

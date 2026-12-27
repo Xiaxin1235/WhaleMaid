@@ -2,6 +2,8 @@
   "name": "@takboo/dsh-coopanion",
   "version": "0.6.7",
   "sourceCommit": "02fd981e93f8c2f8f8e349897db7c73e080de045",
+  "inputSha256": "b9f8d33185fea0a1e79a392eac0b920edcea3e64dfb1d0df77e8d029a86a021f",
+  "bundleDsh": ">=0.2.1-rc.2 <0.3.0-0 || >=0.3.0-rc.1 <0.4.0-0 || >=0.4.0-rc.1 <0.5.0-0",
   "license": "AGPL-3.0-or-later",
   "tarball": "https://github.com/Xiaxin1235/dsh-coopanion/releases/download/v0.6.7/dsh-coopanion-0.6.7.tgz"
 }

@@ -18,6 +18,8 @@ const report = await (await download(companion.tarball.replace(/[^/]+$/, 'verifi
 assert.equal(report.name, companion.name)
 assert.equal(report.version, companion.version)
 assert.equal(report.sourceCommit, companion.sourceCommit)
+assert.equal(report.sha256, companion.inputSha256)
+assert.equal(pkg.engines.dsh, companion.bundleDsh)
 const bytes = await (await download(companion.tarball)).arrayBuffer()
 assert.equal(createHash('sha256').update(new Uint8Array(bytes)).digest('hex'), report.sha256)
 console.log(`Release inputs verified: WhaleMaid ${pkg.version}, companion ${companion.version}`)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.8.0
+
+- Support DSH 0.4.x from 0.4.0-rc.1 while keeping the existing 0.2.x and 0.3.x ranges.
+- Use the new Cordis authentication service name on 0.4 and retain the earlier owner and origin checks.
+- Keep the current blank companion session on its dedicated preset when DSH reconnects it under the host default. Restore DSH's native file, search and shell tools in this preset under the existing DSH permissions. Check tool visibility separately in the companion and an ordinary chat.
+- Fix the desktop pet being disabled independently by DSH. The complete bundle aligns the DSH requirements of the verified Coopanion 0.6.7 copy and its shrinkwrap. Its implementation, sources and licenses are unchanged. No compatibility exemption or separate pet installation is required.
+- Exercise the 0.4 SDK and add 0.3.0-rc.5 and 0.4.0-rc.1 to Windows, Linux and macOS installation tests.
+
+### 中文
+
+- 支持 DSH 0.4.0-rc.1 起的 0.4.x，保留原有 0.2.x 和 0.3.x 支持范围。
+- 面板适配新版 Cordis 认证服务名称，保留登录身份和请求来源校验。
+- 修复 DSH 单独停用内置桌宠的问题。完整包校验 Coopanion 0.6.7 原包后，同步内置副本的 DSH 版本声明与依赖锁记录。桌宠实现、源码和许可证保持原样，无需另装或添加兼容性豁免。
+- 增加 DSH 0.4 SDK 测试，并在 Windows、Linux 和 macOS 安装测试中加入 0.3.0-rc.5 与 0.4.0-rc.1。
+
 ## 1.7.0
 
 - Support DSH 0.3.x starting with 0.3.0-rc.1 and retain the existing 0.2.x range. No compatibility exemption is needed.

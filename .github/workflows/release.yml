@@ -52,7 +52,17 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        dsh: ['0.2.1-rc.2', '0.2.1-rc.3', '0.2.2-rc.1', '0.2.2-rc.2', '0.3.0-rc.1', '0.3.0-rc.2']
+        dsh:
+          [
+            '0.2.1-rc.2',
+            '0.2.1-rc.3',
+            '0.2.2-rc.1',
+            '0.2.2-rc.2',
+            '0.3.0-rc.1',
+            '0.3.0-rc.2',
+            '0.3.0-rc.5',
+            '0.4.0-rc.1',
+          ]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
@@ -158,6 +168,26 @@ jobs:
         if: always() && (steps.rc2-030.outcome == 'success' || steps.rc2-030.outcome == 'failure')
         with:
           name: complete-install-macos-15-0.3.0-rc.2
+          path: artifacts/
+      - run: npm install --prefix .dsh-dev/complete-runtime --no-audit --no-fund @deepseek-ai/dsh@0.3.0-rc.5
+      - id: rc5-030
+        run: node scripts/test-complete-install.mjs
+        env:
+          DSH_TEST_VERSION: '0.3.0-rc.5'
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.rc5-030.outcome == 'success' || steps.rc5-030.outcome == 'failure')
+        with:
+          name: complete-install-macos-15-0.3.0-rc.5
+          path: artifacts/
+      - run: npm install --prefix .dsh-dev/complete-runtime --no-audit --no-fund @deepseek-ai/dsh@0.4.0-rc.1
+      - id: rc1-040
+        run: node scripts/test-complete-install.mjs
+        env:
+          DSH_TEST_VERSION: '0.4.0-rc.1'
+      - uses: actions/upload-artifact@v4
+        if: always() && (steps.rc1-040.outcome == 'success' || steps.rc1-040.outcome == 'failure')
+        with:
+          name: complete-install-macos-15-0.4.0-rc.1
           path: artifacts/
   publish:
     needs: [install, install_macos]
